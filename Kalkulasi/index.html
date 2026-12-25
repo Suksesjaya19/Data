@@ -266,20 +266,42 @@
               </div>
             </div>
 
-            <!-- Upload & Pratinjau Foto Produk -->
+            <!-- Upload & Pratinjau Foto Produk (Object Contain - Tidak Terpotong) -->
             <div class="pt-2 border-t border-slate-800/80">
               <label class="block text-xs font-semibold text-slate-300 mb-2 flex items-center gap-2">
                 <i class="fa-solid fa-camera text-indigo-400"></i> Foto / Gambar Produk
               </label>
               <div class="flex flex-col sm:flex-row items-center gap-4">
-                <!-- Preview Box -->
-                <div class="w-full sm:w-32 h-28 rounded-xl bg-slate-950 border border-slate-800 overflow-hidden flex items-center justify-center relative group shrink-0">
-                  <img v-if="formProduct.image" :src="formProduct.image" class="w-full h-full object-cover">
+                
+                <!-- Preview Box dengan Fit Utuh -->
+                <div class="w-full sm:w-36 h-32 rounded-xl bg-slate-950 border border-slate-800 overflow-hidden flex items-center justify-center relative group shrink-0 p-1">
+                  <img 
+                    v-if="formProduct.image" 
+                    :src="formProduct.image" 
+                    @click="openImageViewer(formProduct.image, formProduct.name || 'Preview Produk')"
+                    title="Klik untuk melihat foto utuh"
+                    class="w-full h-full object-contain cursor-pointer transition hover:scale-105">
                   <div v-else class="text-center text-slate-600 p-2">
                     <i class="fa-solid fa-image text-2xl mb-1 block"></i>
                     <span class="text-[10px]">Belum ada foto</span>
                   </div>
-                  <button v-if="formProduct.image" @click="formProduct.image = ''" type="button" class="absolute top-1 right-1 bg-rose-600/90 hover:bg-rose-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition shadow" title="Hapus foto">
+
+                  <!-- Overlay Zoom Button -->
+                  <button 
+                    v-if="formProduct.image" 
+                    @click="openImageViewer(formProduct.image, formProduct.name || 'Preview Produk')" 
+                    type="button" 
+                    class="absolute bottom-1.5 left-1.5 bg-slate-900/85 hover:bg-slate-900 text-indigo-300 px-2 py-0.5 rounded text-[10px] opacity-0 group-hover:opacity-100 transition shadow flex items-center gap-1 border border-slate-700">
+                    <i class="fa-solid fa-maximize"></i> Zoom
+                  </button>
+
+                  <!-- Tombol Hapus Foto -->
+                  <button 
+                    v-if="formProduct.image" 
+                    @click="formProduct.image = ''" 
+                    type="button" 
+                    class="absolute top-1.5 right-1.5 bg-rose-600/90 hover:bg-rose-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition shadow" 
+                    title="Hapus foto">
                     <i class="fa-solid fa-xmark"></i>
                   </button>
                 </div>
@@ -295,7 +317,7 @@
                       Hapus Foto
                     </button>
                   </div>
-                  <p class="text-[11px] text-slate-500">Mendukung format JPG, PNG, atau WEBP. Foto otomatis dikompresi agar muat di database.</p>
+                  <p class="text-[11px] text-slate-500">Mendukung format gambar landscape/portrait. Foto tidak akan terpotong dan dapat diklik untuk diperbesar.</p>
                 </div>
               </div>
             </div>
@@ -509,7 +531,7 @@
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 class="text-2xl font-black tracking-tight text-white">Katalog Produk & Arsip HPP</h2>
-          <p class="text-slate-400 text-sm">Daftar produk jadi yang telah dihitung modalnya. Siap edit, ganti foto, atau cetak SPK.</p>
+          <p class="text-slate-400 text-sm">Daftar produk jadi yang telah dihitung modalnya. Siap edit, ganti foto, perbesar foto, atau cetak SPK.</p>
         </div>
         <button @click="resetForm(); switchTab('calculator')" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 self-start sm:self-auto shadow-lg shadow-indigo-600/30 transition">
           <i class="fa-solid fa-plus"></i> Hitung Produk Baru
@@ -533,13 +555,30 @@
         <div v-for="prod in filteredProducts" :key="prod.id" class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden space-y-4 hover:border-slate-700 transition flex flex-col justify-between group shadow-sm">
           
           <div>
-            <!-- Thumbnail Foto Produk -->
-            <div class="h-44 w-full bg-slate-950 border-b border-slate-800 relative overflow-hidden flex items-center justify-center">
-              <img v-if="prod.image" :src="prod.image" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
+            <!-- Thumbnail Foto Produk (Object-Contain: Utuh & Tidak Terpotong) -->
+            <div class="h-48 w-full bg-slate-950/90 border-b border-slate-800 relative overflow-hidden flex items-center justify-center p-2">
+              
+              <!-- Gambar Utuh -->
+              <img 
+                v-if="prod.image" 
+                :src="prod.image" 
+                @click="openImageViewer(prod.image, prod.name)"
+                title="Klik untuk melihat foto utuh resolusi besar"
+                class="w-full h-full object-contain cursor-pointer group-hover:scale-105 transition duration-300">
+              
+              <!-- Placeholder Jika Belum Ada Foto -->
               <div v-else class="flex flex-col items-center justify-center text-slate-600">
                 <i class="fa-solid fa-couch text-4xl mb-1.5 opacity-60"></i>
                 <span class="text-[11px] text-slate-500">Belum ada foto</span>
               </div>
+
+              <!-- Tombol Zoom / Lihat Utuh -->
+              <button 
+                v-if="prod.image" 
+                @click="openImageViewer(prod.image, prod.name)"
+                class="absolute bottom-2.5 left-2.5 bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] px-2.5 py-1.5 rounded-lg font-medium cursor-pointer shadow-lg backdrop-blur flex items-center gap-1.5 transition">
+                <i class="fa-solid fa-magnifying-glass-plus text-indigo-400"></i> Lihat Utuh
+              </button>
 
               <!-- Quick Button Ganti / Upload Foto di Kartu -->
               <label class="absolute bottom-2.5 right-2.5 bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] px-2.5 py-1.5 rounded-lg font-medium cursor-pointer shadow-lg backdrop-blur flex items-center gap-1.5 transition">
@@ -548,7 +587,7 @@
               </label>
 
               <!-- Category Badge -->
-              <span class="absolute top-2.5 left-2.5 bg-slate-900/90 text-slate-300 px-2.5 py-0.5 rounded-full text-[11px] border border-slate-700/80 backdrop-blur">
+              <span class="absolute top-2.5 left-2.5 bg-slate-900/90 text-slate-300 px-2.5 py-0.5 rounded-full text-[11px] border border-slate-700/80 backdrop-blur font-medium">
                 {{ prod.category }}
               </span>
             </div>
@@ -597,7 +636,7 @@
               </button>
               
               <div class="flex items-center gap-1">
-                <!-- Tombol Edit Baru -->
+                <!-- Tombol Edit -->
                 <button @click="editProduct(prod)" class="text-slate-400 hover:text-amber-400 p-1.5 rounded hover:bg-slate-800 transition" title="Edit Produk & Resep">
                   <i class="fa-solid fa-pen-to-square"></i>
                 </button>
@@ -686,10 +725,10 @@
             </div>
           </div>
 
-          <!-- Info Produk & Foto Cetak -->
+          <!-- Info Produk & Foto Cetak (Object Contain Agar Tidak Terpotong) -->
           <div class="flex items-start gap-4 py-2 border-b border-slate-200">
-            <div v-if="selectedSpkProduct.image" class="w-24 h-24 rounded-lg border border-slate-300 overflow-hidden shrink-0 bg-slate-100 flex items-center justify-center">
-              <img :src="selectedSpkProduct.image" class="w-full h-full object-cover">
+            <div v-if="selectedSpkProduct.image" class="w-32 h-32 rounded-lg border border-slate-300 overflow-hidden shrink-0 bg-slate-50 flex items-center justify-center p-1">
+              <img :src="selectedSpkProduct.image" class="w-full h-full object-contain">
             </div>
             <div class="grid grid-cols-2 gap-4 flex-1 text-xs">
               <div>
@@ -765,6 +804,28 @@
       </div>
     </div>
 
+    <!-- ==================== MODAL POPUP LIHAT FOTO UTUH (LIGHTBOX) ==================== -->
+    <div v-if="viewerModal.show" class="fixed inset-0 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 z-50" @click.self="viewerModal.show = false">
+      <div class="relative max-w-4xl max-h-[92vh] w-full flex flex-col items-center">
+        
+        <!-- Header Image Viewer -->
+        <div class="w-full flex items-center justify-between text-slate-300 mb-3 px-2">
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-image text-indigo-400"></i>
+            <span class="font-bold text-sm text-white">{{ viewerModal.title }}</span>
+          </div>
+          <button @click="viewerModal.show = false" class="text-slate-400 hover:text-white bg-slate-800/80 p-2 rounded-xl transition">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+
+        <!-- Frame Gambar Utuh Resolusi Penuh -->
+        <div class="w-full flex items-center justify-center overflow-hidden rounded-2xl bg-slate-950/80 border border-slate-800 shadow-2xl p-2 max-h-[82vh]">
+          <img :src="viewerModal.src" class="max-w-full max-h-[78vh] object-contain rounded-lg">
+        </div>
+      </div>
+    </div>
+
   </main>
 
   <script>
@@ -779,6 +840,13 @@
         const showToast = (message, icon = 'fa-solid fa-circle-check text-emerald-400') => {
           toast.value = { show: true, message, icon };
           setTimeout(() => { toast.value.show = false; }, 3000);
+        };
+
+        // Lightbox Modal Foto Utuh
+        const viewerModal = ref({ show: false, src: '', title: '' });
+        const openImageViewer = (src, title = 'Foto Produk') => {
+          if (!src) return;
+          viewerModal.value = { show: true, src, title };
         };
 
         // Master Bahan Baku Bawaan
@@ -881,8 +949,8 @@
         };
 
         // --- KALKULATOR HPP & BOM ---
-        const editingProductId = ref(null); // Mode edit produk jadi
-        const pricingMode = ref('margin'); // 'margin' atau 'price'
+        const editingProductId = ref(null);
+        const pricingMode = ref('margin');
         const manualSellingPrice = ref(0);
 
         const formProduct = ref({
@@ -944,14 +1012,14 @@
           item.showDropdown = false;
         };
 
-        // Kompresi Gambar agar Hemat Kuota LocalStorage
+        // Kompresi Gambar agar Tajam dan Hemat Kuota LocalStorage
         const compressImage = (file, callback) => {
           const reader = new FileReader();
           reader.onload = (e) => {
             const img = new Image();
             img.onload = () => {
               const canvas = document.createElement('canvas');
-              const maxDim = 800;
+              const maxDim = 1200; // Resolusi tajam untuk mebel
               let width = img.width;
               let height = img.height;
               if (width > height) {
@@ -969,7 +1037,7 @@
               canvas.height = height;
               const ctx = canvas.getContext('2d');
               ctx.drawImage(img, 0, 0, width, height);
-              callback(canvas.toDataURL('image/jpeg', 0.8));
+              callback(canvas.toDataURL('image/jpeg', 0.82));
             };
             img.src = e.target.result;
           };
@@ -1161,7 +1229,7 @@
 
         // --- SPK / CETAK MODAL ---
         const selectedSpkProduct = ref(null);
-        const spkMode = ref('worker'); // 'worker' (hanya bahan & qty) atau 'owner' (lengkap HPP)
+        const spkMode = ref('worker');
 
         const openSpkModal = (p) => {
           selectedSpkProduct.value = p;
@@ -1329,6 +1397,7 @@
           editingProductId, editProduct, cancelEditProduct, handleImageUpload, uploadPhotoToProduct,
           productSearch, productCategoryFilter, uniqueProductCategories, filteredProducts,
           selectedSpkProduct, spkMode, openSpkModal, printSpk, currentDateFormatted,
+          viewerModal, openImageViewer,
           formatRupiah, avgHpp, avgMargin, exportData, importData, exportProductsToCSV
         };
       }
