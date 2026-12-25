@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CostCraft Pro - Sistem HPP & Manufaktur Mebel</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Vue 3 -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    [v-cloak] { display: none; }
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    @media print {
+      body * { visibility: hidden; }
+      #printableArea, #printableArea * { visibility: visible; }
+      #printableArea { position: absolute; left: 0; top: 0; width: 100%; color: #000 !important; background: #fff !important; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col md:flex-row antialiased selection:bg-indigo-500 selection:text-white" id="app" v-cloak>
+
+  <!-- TOAST NOTIFICATION -->
+  <transition enter-active-class="transform ease-out duration-300 transition" enter-from-class="translate-y-2 opacity-0 sm:translate-y-0 sm:translate-x-2" enter-to-class="translate-y-0 opacity-100 sm:translate-x-0" leave-active-class="transition ease-in duration-100" leave-from-class="opacity-100" leave-to-class="opacity-0">
+    <div v-if="toast.show" class="fixed bottom-5 right-5 z-50 flex items-center gap-3 bg-slate-800 border border-slate-700 shadow-2xl px-4 py-3 rounded-xl text-sm font-medium">
+      <i :class="toast.icon" class="text-base"></i>
+      <span>{{ toast.message }}</span>
+    </div>
+  </transition>
+
+  <!-- SIDEBAR NAVIGATION -->
+  <aside class="w-full md:w-64 bg-slate-900/90 backdrop-blur border-b md:border-b-0 md:border-r border-slate-800 p-5 flex flex-col justify-between shrink-0">
+    <div>
+      <!-- Brand Logo -->
+      <div class="flex items-center justify-between mb-8">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-indigo-400 flex items-center justify-center text-white shadow-lg shadow-indigo-500/25">
+            <i class="fa-solid fa-couch text-lg"></i>
+          </div>
+          <div>
+            <h1 class="font-extrabold text-base tracking-tight flex items-center gap-1.5">
+              CostCraft <span class="bg-indigo-500/20 text-indigo-400 text-[10px] font-bold px-1.5 py-0.5 rounded border border-indigo-500/30">PRO</span>
+            </h1>
+            <span class="text-xs text-slate-400">BOM & HPP System</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Nav Links -->
+      <nav class="space-y-1.5">
+        <button @click="switchTab('dashboard')" :class="tabClass('dashboard')" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium flex items-center gap-3 transition">
+          <i class="fa-solid fa-chart-pie w-4"></i> Dashboard
+        </button>
+        <button @click="switchTab('materials')" :class="tabClass('materials')" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium flex items-center gap-3 transition">
+          <i class="fa-solid fa-boxes-stacked w-4"></i> Database Bahan Baku
+        </button>
+        <button @click="switchTab('calculator')" :class="tabClass('calculator')" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium flex items-center gap-3 transition">
+          <i class="fa-solid fa-calculator w-4"></i> Kalkulator HPP & BOM
+        </button>
+        <button @click="switchTab('products')" :class="tabClass('products')" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium flex items-center gap-3 transition">
+          <i class="fa-solid fa-list-check w-4"></i> Daftar Produk Jadi
+        </button>
+      </nav>
+    </div>
+
+    <!-- Backup, Restore & CSV Export -->
+    <div class="border-t border-slate-800/80 pt-4 mt-6">
+      <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2.5 flex items-center justify-between">
+        <span>Database & Tools</span>
+        <i class="fa-solid fa-database text-slate-500"></i>
+      </div>
+      <div class="grid grid-cols-2 gap-2 mb-2">
+        <button @click="exportData" class="bg-slate-800 hover:bg-slate-750 text-slate-300 text-xs py-2 px-2 rounded-lg font-medium flex items-center justify-center gap-1.5 border border-slate-700/60 transition" title="Cadangkan file JSON">
+          <i class="fa-solid fa-download text-indigo-400"></i> Backup
+        </button>
+        <label class="bg-slate-800 hover:bg-slate-750 text-slate-300 text-xs py-2 px-2 rounded-lg font-medium flex items-center justify-center gap-1.5 border border-slate-700/60 cursor-pointer transition" title="Pulihkan file JSON">
+          <i class="fa-solid fa-upload text-emerald-400"></i> Restore
+          <input type="file" @change="importData" class="hidden" accept=".json">
+        </label>
+      </div>
+      <button @click="exportProductsToCSV" class="w-full bg-slate-800 hover:bg-slate-750 text-slate-300 text-xs py-2 px-2 rounded-lg font-medium flex items-center justify-center gap-1.5 border border-slate-700/60 transition">
+        <i class="fa-solid fa-file-excel text-emerald-400"></i> Ekspor Produk (Excel)
+      </button>
+    </div>
+  </aside>
+
+  <!-- MAIN VIEWPORT -->
+  <main class="flex-1 overflow-y-auto p-4 md:p-8">
+
+    <!-- ==================== 1. TAB DASHBOARD ==================== -->
+    <section v-if="activeTab === 'dashboard'" class="space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-2xl font-black tracking-tight text-white">Dashboard Analisis Manufaktur</h2>
+          <p class="text-slate-400 text-sm">Visualisasi performa biaya bahan, nilai HPP, dan simulasi laba.</p>
+        </div>
+        <button @click="switchTab('calculator')" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 self-start sm:self-auto shadow-lg shadow-indigo-600/30 transition">
+          <i class="fa-solid fa-plus"></i> Hitung Produk Baru
+        </button>
+      </div>
+
+      <!-- Metrik Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl relative overflow-hidden">
+          <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Item Bahan Baku</div>
+          <div class="text-3xl font-extrabold mt-1 text-emerald-400">{{ materials.length }} <span class="text-sm font-normal text-slate-500">item</span></div>
+          <p class="text-xs text-slate-500 mt-2 flex items-center gap-1"><i class="fa-solid fa-boxes-stacked"></i> Siap dialokasikan ke BOM</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl relative overflow-hidden">
+          <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Katalog Produk</div>
+          <div class="text-3xl font-extrabold mt-1 text-indigo-400">{{ products.length }} <span class="text-sm font-normal text-slate-500">model</span></div>
+          <p class="text-xs text-slate-500 mt-2 flex items-center gap-1"><i class="fa-solid fa-couch"></i> Sofa, divan, lemari, rak, dll.</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl relative overflow-hidden">
+          <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Rata-rata Modal (HPP)</div>
+          <div class="text-2xl font-extrabold mt-1 text-amber-400 truncate">{{ formatRupiah(avgHpp) }}</div>
+          <p class="text-xs text-slate-500 mt-2 flex items-center gap-1"><i class="fa-solid fa-coins"></i> Nilai rata-rata per unit</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl relative overflow-hidden">
+          <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Rata-rata Margin Laba</div>
+          <div class="text-3xl font-extrabold mt-1 text-teal-400">{{ avgMargin }}%</div>
+          <p class="text-xs text-slate-500 mt-2 flex items-center gap-1"><i class="fa-solid fa-arrow-trend-up"></i> Target profit bersih</p>
+        </div>
+      </div>
+
+      <!-- Charts Section -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-bold text-sm text-slate-200">Perbandingan HPP vs Rekomendasi Jual</h3>
+            <span class="text-xs bg-indigo-500/10 text-indigo-400 px-2.5 py-1 rounded-full border border-indigo-500/20">Semua Produk</span>
+          </div>
+          <div class="h-64 relative flex items-center justify-center">
+            <canvas id="hppChart"></canvas>
+          </div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-bold text-sm text-slate-200">Struktur Biaya Produk Terakhir</h3>
+            <span class="text-xs bg-amber-500/10 text-amber-400 px-2.5 py-1 rounded-full border border-amber-500/20">Bahan vs Upah vs Overhead</span>
+          </div>
+          <div class="h-64 relative flex items-center justify-center">
+            <canvas id="costBreakdownChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. TAB BAHAN BAKU ==================== -->
+    <section v-if="activeTab === 'materials'" class="space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-2xl font-black tracking-tight text-white">Database Bahan Baku & Harga Patokan</h2>
+          <p class="text-slate-400 text-sm">Kelola harga beli patokan (pcs, ktk, unt, meter, lembar, batang) sebagai acuan kalkulasi.</p>
+        </div>
+        <button @click="openMaterialModal()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 self-start sm:self-auto shadow-lg shadow-emerald-600/30 transition">
+          <i class="fa-solid fa-plus"></i> Tambah Bahan Baru
+        </button>
+      </div>
+
+      <!-- Filter & Search Toolbar -->
+      <div class="flex flex-col sm:flex-row gap-3">
+        <div class="relative flex-1">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-400 text-xs"></i>
+          <input v-model="materialSearch" type="text" placeholder="Cari bahan baku atau kategori..." class="w-full bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-4 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+        </div>
+        <select v-model="materialCategoryFilter" class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-300 focus:outline-none focus:border-indigo-500">
+          <option value="">Semua Kategori</option>
+          <option v-for="cat in uniqueMaterialCategories" :key="cat" :value="cat">{{ cat }}</option>
+        </select>
+      </div>
+
+      <!-- Tabel Data Bahan -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-850 border-b border-slate-800 text-slate-400 text-xs uppercase tracking-wider font-semibold">
+              <tr>
+                <th class="p-4">Nama Bahan</th>
+                <th class="p-4">Kategori</th>
+                <th class="p-4">Satuan Patokan</th>
+                <th class="p-4">Harga Beli Patokan</th>
+                <th class="p-4 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800/60">
+              <tr v-for="mat in filteredMaterials" :key="mat.id" class="hover:bg-slate-850/40 transition">
+                <td class="p-4 font-semibold text-white">{{ mat.name }}</td>
+                <td class="p-4"><span class="bg-slate-800 border border-slate-700/60 text-slate-300 px-2.5 py-1 rounded-full text-xs">{{ mat.category }}</span></td>
+                <td class="p-4 font-mono text-indigo-400 font-bold uppercase text-xs">{{ mat.unit }}</td>
+                <td class="p-4 font-semibold text-emerald-400">{{ formatRupiah(mat.price) }}</td>
+                <td class="p-4 text-right space-x-1">
+                  <button @click="openMaterialModal(mat)" class="text-slate-400 hover:text-amber-400 p-2 rounded-lg hover:bg-slate-800 transition" title="Edit">
+                    <i class="fa-solid fa-pen-to-square"></i>
+                  </button>
+                  <button @click="deleteMaterial(mat.id)" class="text-slate-400 hover:text-rose-400 p-2 rounded-lg hover:bg-slate-800 transition" title="Hapus">
+                    <i class="fa-solid fa-trash-can"></i>
+                  </button>
+                </td>
+              </tr>
+              <tr v-if="filteredMaterials.length === 0">
+                <td colspan="5" class="p-10 text-center text-slate-500">Tidak ada bahan baku yang cocok dengan pencarian Anda.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. TAB KALKULATOR HPP & BOM ==================== -->
+    <section v-if="activeTab === 'calculator'" class="space-y-6">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-2xl font-black tracking-tight text-white">Kalkulator HPP & Bill of Materials (BOM)</h2>
+          <p class="text-slate-400 text-sm">Hitung pemakaian bahan, upah tenaga kerja, biaya overhead, dan tentukan skema harga jual.</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Kolom Form (2 Kolom) -->
+        <div class="lg:col-span-2 space-y-6">
+          
+          <!-- Info Model Produk -->
+          <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl space-y-4">
+            <h3 class="font-bold text-sm text-indigo-400 border-b border-slate-800 pb-2.5 flex items-center gap-2">
+              <i class="fa-solid fa-tag"></i> 1. Informasi Produk / Mebel
+            </h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Nama Model Produk</label>
+                <input v-model="formProduct.name" type="text" placeholder="Contoh: Sofa Bed L-Shape Velvet, Divan 180x200..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Kategori / Ruangan</label>
+                <input v-model="formProduct.category" type="text" placeholder="Contoh: Ruang Tamu, Kamar Tidur, Dapur..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500">
+              </div>
+            </div>
+          </div>
+
+          <!-- Rincian Bahan yang Terpakai -->
+          <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 class="font-bold text-sm text-emerald-400 flex items-center gap-2">
+                <i class="fa-solid fa-layer-group"></i> 2. Komposisi Bahan Baku Terpakai
+              </h3>
+              <button @click="addMaterialRow" class="text-xs bg-emerald-600/80 hover:bg-emerald-600 px-3 py-1.5 rounded-lg font-semibold text-white transition flex items-center gap-1.5">
+                <i class="fa-solid fa-plus"></i> Tambah Bahan
+              </button>
+            </div>
+
+            <!-- List Item Dinamis -->
+            <div class="space-y-3">
+              <div v-for="(item, idx) in formProduct.items" :key="idx" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 bg-slate-950 p-3.5 rounded-xl border border-slate-800/80">
+                <div class="flex-1">
+                  <label class="block text-[11px] text-slate-400 mb-1">Bahan Baku</label>
+                  <select v-model="item.materialId" @change="onSelectMaterial(item)" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+                    <option value="">-- Pilih Bahan Baku --</option>
+                    <option v-for="mat in materials" :key="mat.id" :value="mat.id">
+                      {{ mat.name }} ({{ formatRupiah(mat.price) }} / {{ mat.unit }})
+                    </option>
+                  </select>
+                </div>
+
+                <div class="w-full sm:w-32">
+                  <label class="block text-[11px] text-slate-400 mb-1">Jumlah Pakai</label>
+                  <div class="flex items-center">
+                    <input v-model.number="item.qty" type="number" min="0" step="any" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-2 text-xs text-right focus:outline-none focus:border-indigo-500">
+                    <span class="ml-1.5 text-xs text-slate-400 font-mono w-10 uppercase text-center">{{ item.unit || '-' }}</span>
+                  </div>
+                </div>
+
+                <div class="w-full sm:w-36 text-right">
+                  <label class="block text-[11px] text-slate-400 mb-1">Subtotal Modal</label>
+                  <div class="text-xs font-bold text-emerald-400 py-2">{{ formatRupiah((item.price || 0) * (item.qty || 0)) }}</div>
+                </div>
+
+                <div class="sm:pt-5 text-right">
+                  <button @click="removeMaterialRow(idx)" class="text-rose-400 hover:text-rose-300 p-2 rounded-lg hover:bg-slate-900 transition" title="Hapus baris">
+                    <i class="fa-solid fa-trash-can"></i>
+                  </button>
+                </div>
+              </div>
+
+              <div v-if="formProduct.items.length === 0" class="text-center py-8 text-slate-500 text-xs border border-dashed border-slate-800 rounded-xl">
+                Belum ada bahan baku yang dipilih. Klik tombol "+ Tambah Bahan" di atas.
+              </div>
+            </div>
+          </div>
+
+          <!-- Upah Kerja & Biaya Overhead -->
+          <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl space-y-4">
+            <h3 class="font-bold text-sm text-amber-400 border-b border-slate-800 pb-2.5 flex items-center gap-2">
+              <i class="fa-solid fa-hand-holding-dollar"></i> 3. Upah Kerja & Biaya Operasional
+            </h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Upah Tenaga Kerja (Rp)</label>
+                <input v-model.number="formProduct.laborCost" type="number" min="0" placeholder="0" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-right text-white focus:outline-none focus:border-indigo-500">
+                <span class="text-[11px] text-slate-500 mt-1 block">Tukang potong, rangka kayu, spon, jahit & finishing.</span>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Overhead / Operasional (Rp)</label>
+                <input v-model.number="formProduct.overheadCost" type="number" min="0" placeholder="0" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-right text-white focus:outline-none focus:border-indigo-500">
+                <span class="text-[11px] text-slate-500 mt-1 block">Lem kuning, benang, paku, listrik, packing karton & transport.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Kolom Summary & Pricing Calculator (Kanan) -->
+        <div class="space-y-6">
+          <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl sticky top-6 shadow-2xl space-y-5">
+            <h3 class="font-bold text-base text-white border-b border-slate-800 pb-3 flex items-center justify-between">
+              <span>Rangkuman HPP Modal</span>
+              <span class="text-xs bg-indigo-500/20 text-indigo-400 font-semibold px-2 py-0.5 rounded-full">Real-Time</span>
+            </h3>
+
+            <!-- Rincian Biaya -->
+            <div class="space-y-2.5 text-xs">
+              <div class="flex justify-between text-slate-400">
+                <span>Subtotal Bahan:</span>
+                <span class="font-bold text-emerald-400">{{ formatRupiah(computedRawMaterialCost) }}</span>
+              </div>
+              <div class="flex justify-between text-slate-400">
+                <span>Upah Kerja:</span>
+                <span class="font-bold text-amber-400">{{ formatRupiah(formProduct.laborCost || 0) }}</span>
+              </div>
+              <div class="flex justify-between text-slate-400">
+                <span>Overhead Operasional:</span>
+                <span class="font-bold text-slate-300">{{ formatRupiah(formProduct.overheadCost || 0) }}</span>
+              </div>
+              <div class="border-t border-slate-800 pt-3 flex justify-between text-base font-extrabold text-white">
+                <span>Total Modal (HPP):</span>
+                <span class="text-amber-400">{{ formatRupiah(computedTotalHpp) }}</span>
+              </div>
+            </div>
+
+            <!-- Fitur Pintar: Mode Simulasi Margin vs Harga Pasar -->
+            <div class="border-t border-slate-800 pt-4 space-y-3.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-300">Skema Harga Jual:</span>
+                <div class="flex bg-slate-950 p-1 rounded-lg border border-slate-800 text-[11px]">
+                  <button @click="pricingMode = 'margin'" :class="pricingMode === 'margin' ? 'bg-indigo-600 text-white font-bold' : 'text-slate-400'" class="px-2 py-0.5 rounded transition">Margin %</button>
+                  <button @click="pricingMode = 'price'" :class="pricingMode === 'price' ? 'bg-indigo-600 text-white font-bold' : 'text-slate-400'" class="px-2 py-0.5 rounded transition">Harga Jual</button>
+                </div>
+              </div>
+
+              <!-- Mode 1: Berdasarkan Margin % -->
+              <div v-if="pricingMode === 'margin'" class="space-y-2">
+                <div class="flex justify-between items-center">
+                  <label class="text-xs text-slate-400">Target Margin Laba:</label>
+                  <div class="flex items-center gap-1 w-24">
+                    <input v-model.number="formProduct.profitMargin" type="number" min="0" max="1000" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-right text-white focus:outline-none focus:border-indigo-500">
+                    <span class="text-xs text-slate-400 font-bold">%</span>
+                  </div>
+                </div>
+                <div class="flex justify-between text-xs text-slate-400">
+                  <span>Estimasi Keuntungan:</span>
+                  <span class="font-bold text-teal-400">+ {{ formatRupiah(computedProfitAmount) }}</span>
+                </div>
+              </div>
+
+              <!-- Mode 2: Berdasarkan Input Langsung Harga Jual -->
+              <div v-else class="space-y-2">
+                <div>
+                  <label class="text-xs text-slate-400 block mb-1">Target Harga Pasar (Rp):</label>
+                  <input v-model.number="manualSellingPrice" type="number" min="0" placeholder="0" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-right text-white focus:outline-none focus:border-indigo-500">
+                </div>
+                <div class="flex justify-between text-xs text-slate-400 pt-1">
+                  <span>Margin Otomatis:</span>
+                  <span class="font-bold text-teal-400">{{ calculatedMarginFromManualPrice }}%</span>
+                </div>
+              </div>
+
+              <!-- Rekomendasi Jual Card -->
+              <div class="bg-indigo-950/40 border border-indigo-700/40 p-4 rounded-xl flex items-center justify-between">
+                <div>
+                  <div class="text-[11px] font-semibold text-indigo-300">Harga Jual Akhir</div>
+                  <div class="text-[10px] text-slate-400">Modal + Profit</div>
+                </div>
+                <div class="text-xl font-black text-indigo-300">
+                  {{ formatRupiah(pricingMode === 'margin' ? computedSellingPrice : manualSellingPrice) }}
+                </div>
+              </div>
+            </div>
+
+            <!-- Tombol Simpan -->
+            <button @click="saveProduct" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 rounded-xl text-sm flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/30 transition">
+              <i class="fa-solid fa-floppy-disk"></i> Simpan Produk ke Database
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 4. TAB DAFTAR PRODUK JADI ==================== -->
+    <section v-if="activeTab === 'products'" class="space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-2xl font-black tracking-tight text-white">Katalog Produk & Arsip HPP</h2>
+          <p class="text-slate-400 text-sm">Daftar produk jadi yang telah dihitung modalnya. Siap cetak SPK untuk tukang atau owner.</p>
+        </div>
+      </div>
+
+      <!-- Search & Filter Katalog -->
+      <div class="flex flex-col sm:flex-row gap-3">
+        <div class="relative flex-1">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-400 text-xs"></i>
+          <input v-model="productSearch" type="text" placeholder="Cari nama produk jadi / kategori..." class="w-full bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-4 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+        </div>
+        <select v-model="productCategoryFilter" class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-300 focus:outline-none focus:border-indigo-500">
+          <option value="">Semua Kategori</option>
+          <option v-for="cat in uniqueProductCategories" :key="cat" :value="cat">{{ cat }}</option>
+        </select>
+      </div>
+
+      <!-- Grid Cards Produk -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div v-for="prod in filteredProducts" :key="prod.id" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4 hover:border-slate-700 transition flex flex-col justify-between group shadow-sm">
+          <div>
+            <div class="flex items-start justify-between gap-2 mb-2">
+              <h3 class="font-bold text-base text-white group-hover:text-indigo-400 transition leading-snug">{{ prod.name }}</h3>
+              <span class="bg-slate-800 text-slate-300 px-2.5 py-0.5 rounded-full text-[11px] whitespace-nowrap border border-slate-700/60">{{ prod.category }}</span>
+            </div>
+
+            <!-- Biaya Cards -->
+            <div class="grid grid-cols-2 gap-2 my-3 p-3 bg-slate-950 rounded-xl text-xs border border-slate-800/80">
+              <div>
+                <span class="text-slate-500 text-[11px] block">HPP (Modal)</span>
+                <span class="font-extrabold text-amber-400 text-sm">{{ formatRupiah(prod.totalHpp) }}</span>
+              </div>
+              <div>
+                <span class="text-slate-500 text-[11px] block">Jual (+{{ prod.profitMargin }}%)</span>
+                <span class="font-extrabold text-indigo-400 text-sm">{{ formatRupiah(prod.sellingPrice) }}</span>
+              </div>
+            </div>
+
+            <!-- Komposisi Biaya Singkat -->
+            <div class="text-xs space-y-1.5 text-slate-300 border-t border-slate-800 pt-3">
+              <div class="flex justify-between text-slate-400 text-[11px]">
+                <span>Biaya Bahan ({{ prod.items.length }} item):</span>
+                <span>{{ formatRupiah(prod.rawMaterialCost) }}</span>
+              </div>
+              <div class="flex justify-between text-slate-400 text-[11px]">
+                <span>Upah Kerja:</span>
+                <span>{{ formatRupiah(prod.laborCost) }}</span>
+              </div>
+              <div class="flex justify-between text-slate-400 text-[11px]">
+                <span>Overhead / Operasional:</span>
+                <span>{{ formatRupiah(prod.overheadCost) }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tombol Aksi Lengkap -->
+          <div class="pt-4 border-t border-slate-800 space-y-2">
+            <div class="flex items-center justify-between">
+              <button @click="openSpkModal(prod)" class="text-xs bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-400 font-semibold px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 transition">
+                <i class="fa-solid fa-print"></i> Cetak SPK
+              </button>
+              <div class="flex items-center gap-1">
+                <button @click="duplicateProduct(prod)" class="text-slate-400 hover:text-emerald-400 p-1.5 rounded hover:bg-slate-800 transition" title="Duplikat Resep Produk">
+                  <i class="fa-solid fa-copy"></i>
+                </button>
+                <button @click="deleteProduct(prod.id)" class="text-slate-400 hover:text-rose-400 p-1.5 rounded hover:bg-slate-800 transition" title="Hapus Produk">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="filteredProducts.length === 0" class="col-span-full text-center py-16 text-slate-500 text-sm border border-dashed border-slate-800 rounded-2xl">
+          Tidak ada produk yang sesuai dengan kriteria filter Anda.
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MODAL TAMBAH/EDIT BAHAN ==================== -->
+    <div v-if="showMaterialModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+        <h3 class="text-lg font-bold text-white">{{ editingMaterialId ? 'Edit Data Bahan Baku' : 'Tambah Bahan Baku Baru' }}</h3>
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Nama Bahan Baku</label>
+            <input v-model="materialForm.name" type="text" placeholder="Cth: Busa Yellow D24, Kayu Jati Belanda, Kain Beludru..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Kategori</label>
+              <input v-model="materialForm.category" type="text" placeholder="Kayu, Busa, Kain, Besi..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Satuan</label>
+              <input v-model="materialForm.unit" type="text" placeholder="pcs, ktk, unt, m, lembar..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white uppercase focus:outline-none focus:border-indigo-500">
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Harga Beli Patokan / Satuan (Rp)</label>
+            <input v-model.number="materialForm.price" type="number" min="0" placeholder="0" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-right text-white focus:outline-none focus:border-indigo-500">
+          </div>
+        </div>
+        <div class="flex justify-end gap-2.5 pt-3 border-t border-slate-800">
+          <button @click="showMaterialModal = false" class="px-4 py-2 bg-slate-800 text-slate-300 rounded-xl text-xs font-semibold hover:bg-slate-750 transition">Batal</button>
+          <button @click="saveMaterial" class="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold hover:bg-indigo-500 transition">Simpan Bahan</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL CETAK SPK / LEMBAR KERJA ==================== -->
+    <div v-if="selectedSpkProduct" class="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50 overflow-y-auto">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-2xl p-6 space-y-5 shadow-2xl my-8">
+        
+        <!-- Header Non-Print -->
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3 no-print">
+          <div class="flex items-center gap-3">
+            <h3 class="font-bold text-base text-white">Pratinjau Lembar Kerja / SPK</h3>
+            <!-- Switch Mode Cetak -->
+            <div class="flex bg-slate-950 p-1 rounded-lg border border-slate-800 text-xs">
+              <button @click="spkMode = 'worker'" :class="spkMode === 'worker' ? 'bg-indigo-600 text-white font-bold' : 'text-slate-400'" class="px-2.5 py-1 rounded transition">
+                <i class="fa-solid fa-person-digging mr-1"></i> Versi Tukang
+              </button>
+              <button @click="spkMode = 'owner'" :class="spkMode === 'owner' ? 'bg-amber-600 text-white font-bold' : 'text-slate-400'" class="px-2.5 py-1 rounded transition">
+                <i class="fa-solid fa-lock mr-1"></i> Versi Owner (HPP)
+              </button>
+            </div>
+          </div>
+          <button @click="selectedSpkProduct = null" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+
+        <!-- PRINTABLE DOCUMENT -->
+        <div id="printableArea" class="bg-white text-slate-900 p-6 rounded-xl space-y-4">
+          <div class="flex justify-between items-start border-b border-slate-300 pb-4">
+            <div>
+              <h2 class="text-xl font-black uppercase tracking-tight text-slate-900">Surat Perintah Kerja (SPK)</h2>
+              <p class="text-xs text-slate-500">Tanggal Dokumen: {{ currentDateFormatted }}</p>
+            </div>
+            <div class="text-right">
+              <span :class="spkMode === 'worker' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800'" class="px-2.5 py-1 rounded text-xs font-bold uppercase tracking-wider">
+                {{ spkMode === 'worker' ? 'Salinan Bagian Produksi' : 'Rahasia - Internal Owner' }}
+              </span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-4 py-2 text-xs">
+            <div>
+              <span class="text-slate-500 block">Nama Produk:</span>
+              <span class="font-bold text-sm text-slate-900">{{ selectedSpkProduct.name }}</span>
+            </div>
+            <div>
+              <span class="text-slate-500 block">Kategori Model:</span>
+              <span class="font-bold text-sm text-slate-900">{{ selectedSpkProduct.category }}</span>
+            </div>
+          </div>
+
+          <!-- Rincian Bahan yang Disediakan -->
+          <div>
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-2">Daftar Kebutuhan Bahan (BOM)</h4>
+            <table class="w-full text-left text-xs border border-slate-300">
+              <thead class="bg-slate-100 text-slate-700 border-b border-slate-300">
+                <tr>
+                  <th class="p-2 border-r border-slate-300">No</th>
+                  <th class="p-2 border-r border-slate-300">Nama Bahan / Material</th>
+                  <th class="p-2 text-center border-r border-slate-300">Qty Dibutuhkan</th>
+                  <th v-if="spkMode === 'owner'" class="p-2 text-right border-r border-slate-300">Harga Satuan</th>
+                  <th v-if="spkMode === 'owner'" class="p-2 text-right">Subtotal Modal</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-300">
+                <tr v-for="(it, i) in selectedSpkProduct.items" :key="i">
+                  <td class="p-2 text-center border-r border-slate-300">{{ i + 1 }}</td>
+                  <td class="p-2 font-medium border-r border-slate-300">{{ it.name }}</td>
+                  <td class="p-2 text-center font-bold border-r border-slate-300">{{ it.qty }} {{ it.unit }}</td>
+                  <td v-if="spkMode === 'owner'" class="p-2 text-right border-r border-slate-300">{{ formatRupiah(it.price) }}</td>
+                  <td v-if="spkMode === 'owner'" class="p-2 text-right font-semibold text-emerald-700">{{ formatRupiah(it.price * it.qty) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Rekapitulasi Biaya (Khusus Owner) -->
+          <div v-if="spkMode === 'owner'" class="border-t border-slate-300 pt-3 space-y-1.5 text-xs">
+            <div class="flex justify-between"><span>Total Biaya Bahan:</span><span class="font-bold">{{ formatRupiah(selectedSpkProduct.rawMaterialCost) }}</span></div>
+            <div class="flex justify-between"><span>Alokasi Upah Tukang:</span><span class="font-bold">{{ formatRupiah(selectedSpkProduct.laborCost) }}</span></div>
+            <div class="flex justify-between"><span>Biaya Overhead / Lain-lain:</span><span class="font-bold">{{ formatRupiah(selectedSpkProduct.overheadCost) }}</span></div>
+            <div class="border-t border-slate-300 pt-2 flex justify-between font-extrabold text-sm text-slate-900">
+              <span>TOTAL HPP (MODAL):</span><span>{{ formatRupiah(selectedSpkProduct.totalHpp) }}</span>
+            </div>
+            <div class="flex justify-between font-extrabold text-indigo-700">
+              <span>TARGET HARGA JUAL (+{{ selectedSpkProduct.profitMargin }}%):</span><span>{{ formatRupiah(selectedSpkProduct.sellingPrice) }}</span>
+            </div>
+          </div>
+
+          <!-- Tanda Tangan SPK -->
+          <div class="grid grid-cols-2 gap-8 pt-8 text-center text-xs">
+            <div>
+              <p class="text-slate-500 mb-12">Diserahkan Oleh (Supervisor/Owner)</p>
+              <div class="border-b border-slate-400 w-36 mx-auto"></div>
+            </div>
+            <div>
+              <p class="text-slate-500 mb-12">Diterima Bagian Produksi (Tukang)</p>
+              <div class="border-b border-slate-400 w-36 mx-auto"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tombol Aksi Modal (Non-Print) -->
+        <div class="flex justify-end gap-2.5 pt-2 border-t border-slate-800 no-print">
+          <button @click="selectedSpkProduct = null" class="px-4 py-2 bg-slate-800 text-slate-300 rounded-xl text-xs font-semibold hover:bg-slate-750 transition">Tutup</button>
+          <button @click="printSpk" class="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold hover:bg-indigo-500 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-print"></i> Cetak Dokumen Sekarang
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    const { createApp, ref, computed, onMounted, nextTick } = Vue;
+
+    createApp({
+      setup() {
+        const activeTab = ref('dashboard');
+
+        // Toast Helper
+        const toast = ref({ show: false, message: '', icon: '' });
+        const showToast = (message, icon = 'fa-solid fa-circle-check text-emerald-400') => {
+          toast.value = { show: true, message, icon };
+          setTimeout(() => { toast.value.show = false; }, 3000);
+        };
+
+        // Master Bahan Baku Bawaan
+        const defaultMaterials = [
+          { id: 1, name: 'Kayu Balok Mahoni 6x12', category: 'Kayu', unit: 'btg', price: 65000 },
+          { id: 2, name: 'Busa Density 24 (Tebal 10cm)', category: 'Busa', unit: 'lembar', price: 210000 },
+          { id: 3, name: 'Kain Beludru Velvet Import', category: 'Kain', unit: 'm', price: 48000 },
+          { id: 4, name: 'Roda Rak Piring 2 inch', category: 'Hardware', unit: 'pcs', price: 8500 },
+          { id: 5, name: 'Sekrup Gypsum 1 inch', category: 'Hardware', unit: 'ktk', price: 32000 },
+          { id: 6, name: 'Kaki Divan Kayu Bubut', category: 'Aksesoris', unit: 'unt', price: 15000 },
+          { id: 7, name: 'Lem Kuning Super Kaleng', category: 'Kimia', unit: 'ktk', price: 75000 }
+        ];
+
+        // Master Produk Bawaan
+        const defaultProducts = [
+          {
+            id: 101,
+            name: 'Divan Minimalis 160x200 Velvet',
+            category: 'Kamar Tidur',
+            items: [
+              { materialId: 1, name: 'Kayu Balok Mahoni 6x12', unit: 'btg', price: 65000, qty: 6 },
+              { materialId: 3, name: 'Kain Beludru Velvet Import', unit: 'm', price: 48000, qty: 8 },
+              { materialId: 6, name: 'Kaki Divan Kayu Bubut', unit: 'unt', price: 15000, qty: 6 }
+            ],
+            rawMaterialCost: 864000,
+            laborCost: 350000,
+            overheadCost: 60000,
+            totalHpp: 1274000,
+            profitMargin: 35,
+            sellingPrice: 1719900
+          }
+        ];
+
+        // Storage Database
+        const materials = ref(JSON.parse(localStorage.getItem('cc_materials')) || defaultMaterials);
+        const products = ref(JSON.parse(localStorage.getItem('cc_products')) || defaultProducts);
+
+        const saveToStorage = () => {
+          localStorage.setItem('cc_materials', JSON.stringify(materials.value));
+          localStorage.setItem('cc_products', JSON.stringify(products.value));
+        };
+
+        // --- FILTER & PENCARIAN BAHAN ---
+        const materialSearch = ref('');
+        const materialCategoryFilter = ref('');
+
+        const uniqueMaterialCategories = computed(() => {
+          return [...new Set(materials.value.map(m => m.category).filter(Boolean))];
+        });
+
+        const filteredMaterials = computed(() => {
+          return materials.value.filter(m => {
+            const matchSearch = m.name.toLowerCase().includes(materialSearch.value.toLowerCase()) || 
+                                m.category.toLowerCase().includes(materialSearch.value.toLowerCase());
+            const matchCat = !materialCategoryFilter.value || m.category === materialCategoryFilter.value;
+            return matchSearch && matchCat;
+          });
+        });
+
+        // Modal Form Bahan
+        const showMaterialModal = ref(false);
+        const editingMaterialId = ref(null);
+        const materialForm = ref({ name: '', category: '', unit: '', price: 0 });
+
+        const openMaterialModal = (item = null) => {
+          if (item) {
+            editingMaterialId.value = item.id;
+            materialForm.value = { ...item };
+          } else {
+            editingMaterialId.value = null;
+            materialForm.value = { name: '', category: 'Kayu', unit: 'pcs', price: 0 };
+          }
+          showMaterialModal.value = true;
+        };
+
+        const saveMaterial = () => {
+          if (!materialForm.value.name || materialForm.value.price <= 0) {
+            showToast('Isi nama dan harga patokan dengan benar!', 'fa-solid fa-triangle-exclamation text-amber-400');
+            return;
+          }
+          if (editingMaterialId.value) {
+            const idx = materials.value.findIndex(m => m.id === editingMaterialId.value);
+            if (idx !== -1) materials.value[idx] = { ...materialForm.value, id: editingMaterialId.value };
+            showToast('Bahan baku berhasil diperbarui!');
+          } else {
+            materials.value.push({ ...materialForm.value, id: Date.now() });
+            showToast('Bahan baku baru berhasil disimpan!');
+          }
+          saveToStorage();
+          showMaterialModal.value = false;
+        };
+
+        const deleteMaterial = (id) => {
+          if (confirm('Yakin ingin menghapus bahan ini dari patokan?')) {
+            materials.value = materials.value.filter(m => m.id !== id);
+            saveToStorage();
+            showToast('Bahan berhasil dihapus.');
+          }
+        };
+
+        // --- KALKULATOR HPP & BOM ---
+        const pricingMode = ref('margin'); // 'margin' atau 'price'
+        const manualSellingPrice = ref(0);
+
+        const formProduct = ref({
+          name: '',
+          category: '',
+          items: [],
+          laborCost: 0,
+          overheadCost: 0,
+          profitMargin: 30
+        });
+
+        const addMaterialRow = () => {
+          formProduct.value.items.push({ materialId: '', name: '', unit: '', price: 0, qty: 1 });
+        };
+
+        const removeMaterialRow = (idx) => {
+          formProduct.value.items.splice(idx, 1);
+        };
+
+        const onSelectMaterial = (item) => {
+          const selected = materials.value.find(m => m.id === item.materialId);
+          if (selected) {
+            item.name = selected.name;
+            item.unit = selected.unit;
+            item.price = selected.price;
+          }
+        };
+
+        const computedRawMaterialCost = computed(() => {
+          return formProduct.value.items.reduce((acc, it) => acc + ((it.price || 0) * (it.qty || 0)), 0);
+        });
+
+        const computedTotalHpp = computed(() => {
+          return computedRawMaterialCost.value + (formProduct.value.laborCost || 0) + (formProduct.value.overheadCost || 0);
+        });
+
+        const computedProfitAmount = computed(() => {
+          return Math.round(computedTotalHpp.value * ((formProduct.value.profitMargin || 0) / 100));
+        });
+
+        const computedSellingPrice = computed(() => {
+          return computedTotalHpp.value + computedProfitAmount.value;
+        });
+
+        // Hitung margin persentase otomatis jika user input nominal harga pasar langsung
+        const calculatedMarginFromManualPrice = computed(() => {
+          if (computedTotalHpp.value <= 0 || manualSellingPrice.value <= 0) return 0;
+          const profit = manualSellingPrice.value - computedTotalHpp.value;
+          return Math.round((profit / computedTotalHpp.value) * 100);
+        });
+
+        const saveProduct = () => {
+          if (!formProduct.value.name) {
+            showToast('Nama produk wajib diisi!', 'fa-solid fa-triangle-exclamation text-amber-400');
+            return;
+          }
+          if (formProduct.value.items.length === 0) {
+            showToast('Pilih minimal 1 bahan baku!', 'fa-solid fa-triangle-exclamation text-amber-400');
+            return;
+          }
+
+          const finalSellingPrice = pricingMode.value === 'margin' ? computedSellingPrice.value : manualSellingPrice.value;
+          const finalMargin = pricingMode.value === 'margin' ? formProduct.value.profitMargin : calculatedMarginFromManualPrice.value;
+
+          const newProduct = {
+            id: Date.now(),
+            name: formProduct.value.name,
+            category: formProduct.value.category || 'Mebel Umum',
+            items: JSON.parse(JSON.stringify(formProduct.value.items)),
+            rawMaterialCost: computedRawMaterialCost.value,
+            laborCost: formProduct.value.laborCost || 0,
+            overheadCost: formProduct.value.overheadCost || 0,
+            totalHpp: computedTotalHpp.value,
+            profitMargin: finalMargin,
+            sellingPrice: finalSellingPrice
+          };
+
+          products.value.push(newProduct);
+          saveToStorage();
+
+          formProduct.value = { name: '', category: '', items: [], laborCost: 0, overheadCost: 0, profitMargin: 30 };
+          manualSellingPrice.value = 0;
+
+          showToast('Produk & BOM berhasil disimpan!');
+          switchTab('products');
+        };
+
+        // Kloning / Duplikat Resep Produk
+        const duplicateProduct = (p) => {
+          formProduct.value = {
+            name: `${p.name} (Copy)`,
+            category: p.category,
+            items: JSON.parse(JSON.stringify(p.items)),
+            laborCost: p.laborCost,
+            overheadCost: p.overheadCost,
+            profitMargin: p.profitMargin
+          };
+          switchTab('calculator');
+          showToast('Resep produk disalin ke kalkulator! Silakan sesuaikan.', 'fa-solid fa-copy text-indigo-400');
+        };
+
+        const deleteProduct = (id) => {
+          if (confirm('Hapus produk ini dari database?')) {
+            products.value = products.value.filter(p => p.id !== id);
+            saveToStorage();
+            updateCharts();
+            showToast('Produk telah dihapus.');
+          }
+        };
+
+        // --- FILTER PRODUK JADI ---
+        const productSearch = ref('');
+        const productCategoryFilter = ref('');
+
+        const uniqueProductCategories = computed(() => {
+          return [...new Set(products.value.map(p => p.category).filter(Boolean))];
+        });
+
+        const filteredProducts = computed(() => {
+          return products.value.filter(p => {
+            const matchSearch = p.name.toLowerCase().includes(productSearch.value.toLowerCase()) || 
+                                p.category.toLowerCase().includes(productSearch.value.toLowerCase());
+            const matchCat = !productCategoryFilter.value || p.category === productCategoryFilter.value;
+            return matchSearch && matchCat;
+          });
+        });
+
+        // --- SPK / CETAK MODAL ---
+        const selectedSpkProduct = ref(null);
+        const spkMode = ref('worker'); // 'worker' (hanya bahan & qty) atau 'owner' (lengkap HPP)
+
+        const openSpkModal = (p) => {
+          selectedSpkProduct.value = p;
+        };
+
+        const printSpk = () => {
+          window.print();
+        };
+
+        const currentDateFormatted = computed(() => {
+          return new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+        });
+
+        // --- FORMATTER & DASHBOARD METRICS ---
+        const formatRupiah = (val) => {
+          return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val || 0);
+        };
+
+        const avgHpp = computed(() => {
+          if (products.value.length === 0) return 0;
+          return Math.round(products.value.reduce((s, p) => s + p.totalHpp, 0) / products.value.length);
+        });
+
+        const avgMargin = computed(() => {
+          if (products.value.length === 0) return 0;
+          return Math.round(products.value.reduce((s, p) => s + p.profitMargin, 0) / products.value.length);
+        });
+
+        const tabClass = (tab) => {
+          return activeTab.value === tab 
+            ? 'bg-indigo-600/20 text-indigo-400 font-bold border-l-4 border-indigo-500 shadow-inner' 
+            : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200';
+        };
+
+        const switchTab = (tab) => {
+          activeTab.value = tab;
+          if (tab === 'dashboard') {
+            updateCharts();
+          }
+        };
+
+        // --- BACKUP & CSV EXPORT ---
+        const exportData = () => {
+          const data = { materials: materials.value, products: products.value };
+          const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `CostCraft_Database_${new Date().toISOString().slice(0,10)}.json`;
+          a.click();
+          showToast('File backup database berhasil diunduh!');
+        };
+
+        const importData = (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (event) => {
+            try {
+              const parsed = JSON.parse(event.target.result);
+              if (parsed.materials && parsed.products) {
+                materials.value = parsed.materials;
+                products.value = parsed.products;
+                saveToStorage();
+                showToast('Database berhasil dipulihkan!');
+                updateCharts();
+              } else {
+                showToast('Format JSON salah!', 'fa-solid fa-triangle-exclamation text-rose-400');
+              }
+            } catch(err) {
+              showToast('Gagal membaca file JSON!', 'fa-solid fa-triangle-exclamation text-rose-400');
+            }
+          };
+          reader.readAsText(file);
+        };
+
+        const exportProductsToCSV = () => {
+          if (products.value.length === 0) {
+            showToast('Belum ada produk untuk diekspor!', 'fa-solid fa-triangle-exclamation text-amber-400');
+            return;
+          }
+          let csv = 'ID,Nama Produk,Kategori,Biaya Bahan,Upah Kerja,Overhead,HPP Modal,Margin (%),Harga Jual\n';
+          products.value.forEach(p => {
+            csv += `"${p.id}","${p.name}","${p.category}",${p.rawMaterialCost},${p.laborCost},${p.overheadCost},${p.totalHpp},${p.profitMargin},${p.sellingPrice}\n`;
+          });
+          const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `Daftar_Produk_HPP_${new Date().toISOString().slice(0,10)}.csv`;
+          a.click();
+          showToast('Data CSV Excel berhasil diekspor!');
+        };
+
+        // --- CHARTS INITIALIZATION ---
+        let hppChartInstance = null;
+        let breakdownChartInstance = null;
+
+        const updateCharts = () => {
+          nextTick(() => {
+            const ctx1 = document.getElementById('hppChart');
+            const ctx2 = document.getElementById('costBreakdownChart');
+            if (!ctx1 || !ctx2) return;
+
+            const labels = products.value.map(p => p.name.length > 14 ? p.name.slice(0, 14) + '...' : p.name);
+            const hppData = products.value.map(p => p.totalHpp);
+            const sellingData = products.value.map(p => p.sellingPrice);
+
+            if (hppChartInstance) hppChartInstance.destroy();
+            hppChartInstance = new Chart(ctx1, {
+              type: 'bar',
+              data: {
+                labels,
+                datasets: [
+                  { label: 'HPP (Modal)', data: hppData, backgroundColor: '#f59e0b', borderRadius: 6 },
+                  { label: 'Harga Jual', data: sellingData, backgroundColor: '#6366f1', borderRadius: 6 }
+                ]
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: { 
+                  y: { grid: { color: '#1e293b' }, ticks: { color: '#94a3b8' } },
+                  x: { grid: { display: false }, ticks: { color: '#94a3b8' } }
+                },
+                plugins: { legend: { labels: { color: '#cbd5e1' } } }
+              }
+            });
+
+            const lastProduct = products.value[products.value.length - 1];
+            if (breakdownChartInstance) breakdownChartInstance.destroy();
+            if (lastProduct) {
+              breakdownChartInstance = new Chart(ctx2, {
+                type: 'doughnut',
+                data: {
+                  labels: ['Biaya Bahan', 'Upah Tenaga', 'Biaya Overhead'],
+                  datasets: [{
+                    data: [lastProduct.rawMaterialCost, lastProduct.laborCost, lastProduct.overheadCost],
+                    backgroundColor: ['#10b981', '#f59e0b', '#64748b'],
+                    borderWidth: 0
+                  }]
+                },
+                options: {
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1' } } }
+                }
+              });
+            }
+          });
+        };
+
+        onMounted(() => {
+          updateCharts();
+        });
+
+        return {
+          activeTab, switchTab, tabClass, toast, materials, products,
+          materialSearch, materialCategoryFilter, uniqueMaterialCategories, filteredMaterials,
+          showMaterialModal, editingMaterialId, materialForm, openMaterialModal, saveMaterial, deleteMaterial,
+          formProduct, addMaterialRow, removeMaterialRow, onSelectMaterial,
+          pricingMode, manualSellingPrice, calculatedMarginFromManualPrice,
+          computedRawMaterialCost, computedTotalHpp, computedProfitAmount, computedSellingPrice,
+          saveProduct, duplicateProduct, deleteProduct,
+          productSearch, productCategoryFilter, uniqueProductCategories, filteredProducts,
+          selectedSpkProduct, spkMode, openSpkModal, printSpk, currentDateFormatted,
+          formatRupiah, avgHpp, avgMargin, exportData, importData, exportProductsToCSV
+        };
+      }
+    }).mount('#app');
+  </script>
+</body>
+</html>
